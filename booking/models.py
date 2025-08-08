@@ -19,4 +19,4 @@ class booking(models.Model):
     booked_date = models.DateTimeField(blank=True,null=True,auto_now_add=True)
     
     def __str__(self) -> str:
-        return self.seat_num+"@"+self.show_date.strftime("%m/%d/%Y")+" "+self.show.movie.movie_name
+        return f"{self.show.movie.movie_name} — {self.show_date.strftime('%d.%m.%Y')} — места: {self.seat_num}"

@@ -1,57 +1,48 @@
-from multiprocessing import context
-from django.shortcuts import HttpResponseRedirect, render
-from django.http import HttpResponse
-from django.forms import formset_factory, modelformset_factory
+import uuid
+from django.shortcuts import HttpResponseRedirect, render, redirect, get_object_or_404
+from django.http import HttpResponse, JsonResponse
 from staff.models import *
-from datetime import datetime, date,time,timezone
+from datetime import datetime, date ,time, timezone
 from django.views.generic.list import ListView
 from accounts.views import is_user, user_login_required
 from django.contrib.auth.decorators import (user_passes_test)
 from .models import *
+from django.utils.timezone import now
 
 from django.core.mail import EmailMessage
 from django.conf import settings
-from django.template.loader import render_to_string
+
 
 
 def home(request):
     movies = film.objects.filter().values_list('id','movie_name','url', named=True)
     banners = banner.objects.filter().select_related().values_list('movie__id','movie__movie_name','url', named=True)
-    return render(request,"index.html", context={'films': movies,'banners':banners})
+    return render(request, "index.html", context={'films': movies,'banners':banners})
 
-def movie_detail(request,id):
+def movie_detail(request, id):
     context = {}
-    context['film'] = film.objects.get(id = id) 
+    context['film'] = film.objects.get(id=id) 
     context ['showtimes'] = show.objects.filter(movie=id,end_date__gte=date.today()).all().values_list('id','showtime',named=True)
-    return render(request,"movie_detail.html",context)
+    return render(request, "movie_detail.html", context)
 
 @user_passes_test(user_login_required, login_url='/accounts/usersignin')
 def show_select(request):
     if(request.method == "GET" and len(request.GET)!=0):
         
         date = request.GET['date']
-        films = ""
-        # add showitme >= current time + 5 min
         shows = show.objects.filter(end_date__gte=date, start_date__lte=date).select_related('movie_id','movie__url','movie__movie_name').order_by('movie_id','showtime').values_list('id','price','showtime','movie','movie__url','movie__movie_name',named=True)
         res_dict = {}
         
-        # Grouping shows rows by movie and appending showitmes in a list
         for s in shows:
-            # legend of fields: showid 0, price 1, showtime 2, movieid 3, movieurl 4, moviename 5,
             if(s[5] not in res_dict.keys()): 
-                #movie doesn't exit in dict
                 res_dict[s[5]]={'url':s[4],'price':s[1], 'showtimes':{s[0]:s[2]}, 'movieid':s[3]}
             else: 
-                #movie already exists
                 res_dict[s[5]]['showtimes'][s[0]]=s[2]            
         
     return render(request,"show_selection.html",context = {'films':res_dict,'date':date,'shows':shows})
 
 
 def bookedseats(request):
-    """
-    AJAX seat booking info retrival view funciton
-    """
     if request.method == 'GET':
            show_id = request.GET['show_id']
            show_date = request.GET['show_date']
@@ -64,17 +55,12 @@ def bookedseats(request):
            return HttpResponse("Request method is not a GET")
 
 
-def sendEmail(request,message):
-    """
-    Function to send Email
-    """
-    template ="Hello "+request.user.username+'\n'+message
-
+def sendEmail(request, message):
     user_email = request.user.email
 
     email = EmailMessage(
         'Tickets Confirmation Email',
-        template,
+        message,
         settings.EMAIL_HOST_USER,
         [user_email],
     )
@@ -84,25 +70,67 @@ def sendEmail(request,message):
     return True
 
 
+
+
 def checkout(request):
-    context = {}
-    if (request.method == "POST"):
-        show_date = request.POST['showdate']
-        seats = request.POST['seats']
-        show_id = request.POST['showid']
-        # Get Show id
-        showinfo = show.objects.get(id=show_id)
-        num_seats = len(seats.split(","))
-        showinfo = show.objects.get(id=show_id)
-        total = showinfo.price*num_seats
-        booking.objects.create(booking_code="Random",user=request.user,show=showinfo,show_date=show_date,booked_date=datetime.now(timezone.utc),  seat_num=seats, num_seats=num_seats,total = total)        
-        context["film"] = film.objects.get(movie_name = showinfo.movie) 
-        context['sdate'] = show_date
-        context['seats'] = seats
-        context['show'] = showinfo
-        message="\nYour tickets are successsfully booked. Here are the details. \nThe movie is {}. \nThe show is on {}. \nThe show starts at {}. \nYour seat numbers are {}. \n\nThank you,\nBookMyTicket".format(context["film"], show_date,showinfo.showtime,seats)
-        sendEmail(request,message)
-    return render(request,"checkout.html",context)
+    if request.method == "POST":
+        try:
+            show_date_str = request.POST['showdate']
+            seats = request.POST['seats']
+            show_id = int(request.POST['showid'])
+
+            show_date = datetime.strptime(show_date_str, "%Y-%m-%d").date()
+            seat_list = [s.strip() for s in seats.split(',') if s.strip()]
+            num_seats = len(seat_list)
+        except (KeyError, ValueError):
+            error_msg = "Invalid data submitted. Please check the form and try again."
+            return render(request, "checkout.html", {"error": error_msg})
+
+        show_obj = get_object_or_404(show, id=show_id)
+        total_price = show_obj.price * num_seats
+
+        booking_code = uuid.uuid4().hex[:10].upper()
+
+        booking.objects.create(
+            booking_code=booking_code,
+            user=request.user,
+            show=show_obj,
+            show_date=show_date,
+            booked_date=now(),
+            seat_num=",".join(seat_list),
+            num_seats=num_seats,
+            total=total_price
+        )
+
+        movie = show_obj.movie
+
+        message = (
+            f"Hello, {request.user.username}!\n\n"
+            f"Your booking has been successfully confirmed for the movie "
+            f"\"{show_obj.movie.movie_name}\".\n"
+            f"Date: {show_date.strftime('%d.%m.%Y')}\n"
+            f"Time: {show_obj.showtime.strftime('%H:%M')}\n"
+            f"Seats: {', '.join(seat_list)}\n"
+            f"Total amount: {total_price} $\n"
+            f"Booking code: {booking_code}\n\n"
+            f"Please present this booking code at the entrance.\n"
+            f"Thank you for choosing our service and enjoy the show!"
+        )
+
+        sendEmail(request, message)
+
+        context = {
+            "film": movie,
+            "show": show_obj,
+            "seats": seat_list,
+            "total": total_price,
+            "code": booking_code,
+            "date": show_date,
+        }
+
+        return render(request, "checkout.html", context)
+
+    return redirect("home")
 
 @user_passes_test(user_login_required, login_url='/accounts/usersignin')
 def userbookings(request):
@@ -116,14 +144,19 @@ def userbookings(request):
         'data':booking_table,
         'msg':msg
     }
-    return render(request,"bookings.html",context)
+    return render(request,"bookings.html", context)
 
 @user_passes_test(user_login_required, login_url='/accounts/usersignin')
 def cancelbooking(request, id):
     bobj =  booking.objects.get(id=id)
-    message="\nYour tickets are succcessfully Cancelled. Here are the details.\nYour show info{}\nYour Show date {}\nYour seats\n\nThank you,\nBookMyTicket".format(bobj.show,bobj.show_date,bobj.seat_num)
-    ack = "Your tickets {} for {} are cancelled successfully".format(bobj.seat_num,bobj.show)
+    message = (
+    f"\nYour tickets are successfully cancelled. Here are the details:\n"
+    f"Show info: {bobj.show}\n"
+    f"Show date: {bobj.show_date}\n"
+    f"Seats: {bobj.seat_num}\n\n"
+    "Thank you,\nTicket.kg"
+)
     bobj.delete()
     sendEmail(request,message)
     
-    return HttpResponseRedirect("/mybookings?ack="+ack)
+    return HttpResponseRedirect("/mybookings")

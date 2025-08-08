@@ -29,4 +29,4 @@ class show(models.Model):
     showtime = models.TimeField(verbose_name="Showtime",auto_now=False, auto_now_add=False,blank=True, null=True)
 
     def __str__(self):
-        return self.movie.movie_name+" at "+self.showtime.strftime("%I:%M %p")
+        return self.movie.movie_name + " at " + self.showtime.strftime("%I:%M %p")

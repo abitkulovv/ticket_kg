@@ -29,8 +29,6 @@ def base(request):
     return render(request,"admin_base.html")
 
 
-################################################ LOGING VIEWS
-
 @user_passes_test(staff_required, login_url='/accounts/adminlogin')
 def index(request):
     context = {}
@@ -51,7 +49,6 @@ def index(request):
     graph1 = {}
     data_dict = {}
     for r in b_data:
-        # legend of fields: date 0, no of tickets 1
         data_dict[r[0]]=r[1]
     for d in date_labels:
         if(d not in data_dict.keys()):
@@ -62,7 +59,6 @@ def index(request):
     graph2 = {}
     data_dict = {}
     for r in r_data:
-        # legend of fields: date 0, no of tickets 1
         data_dict[r[0]]=r[1]
     for d in date_labels:
         if(d not in data_dict.keys()):
@@ -80,101 +76,86 @@ def index(request):
         'bookings_count':bookings_count
         }
     
-    return render(request,"dashboard.html",context)
+    return render(request,"dashboard.html", context)
 
-##################### FILM VIEWS #####################################
+
 
 class FilmCreate(CreateView):
-    template_name = "film/add_film.html";
-    model = film;
-    fields = ['movie_name','movie_lang','movie_genre','movie_year','url','movie_plot'];
-    success_url = reverse_lazy('movies');
+    template_name = "film/add_film.html"
+    model = film
+    fields = ['movie_name','movie_lang','movie_genre','movie_year','url','movie_plot']
+    success_url = reverse_lazy('movies')
 
 
 class FilmUpdate(UpdateView):
-    template_name = "film/edit_film.html";
-    model = film;
+    template_name = "film/edit_film.html"
+    model = film
     fields = ['movie_name', 'movie_lang', 'movie_genre','movie_year','url','movie_plot'];
-    success_url = reverse_lazy('movies');
+    success_url = reverse_lazy('movies')
 
 
 class FilmDelete(DeleteView):
-    template_name = "film/delete_film.html";
-    model = film;
-    success_url = reverse_lazy('movies');
+    template_name = "film/delete_film.html"
+    model = film
+    success_url = reverse_lazy('movies')
 
-##################### FILM VIEWS #####################################
 
 class BannerCreate(CreateView):
-    template_name = "banner/add_banner.html";
-    model = banner;
-    fields = ['movie', 'url'];
-    success_url = reverse_lazy('banners');
+    template_name = "banner/add_banner.html"
+    model = banner
+    fields = ['movie', 'url']
+    success_url = reverse_lazy('banners')
 
 
 class BannerUpdate(UpdateView):
-    template_name = "banner/add_banner.html";
-    model = banner;
-    fields = ['movie', 'url'];
-    success_url = reverse_lazy('banners');
+    template_name = "banner/add_banner.html"
+    model = banner
+    fields = ['movie', 'url']
+    success_url = reverse_lazy('banners')
 
 
 class BannerDelete(DeleteView):
-    template_name = "banner/delete_banner.html";
-    model = banner;
-    success_url = reverse_lazy('banners');
+    template_name = "banner/delete_banner.html"
+    model = banner
+    success_url = reverse_lazy('banners')
 
-##################### SHOW VIEWS #####################################
 
 class ShowCreate(CreateView):
-    template_name = "show/add_show.html";
-    form_class: showForm
-    model = show;
-    fields = ['movie', 'start_date', 'end_date','price','showtime'];
-    success_url = reverse_lazy('shows');
+    template_name = "show/add_show.html"
+    form_class = showForm
+    model = show
+    success_url = reverse_lazy('shows')
 
 
 class ShowUpdate(UpdateView):
-    template_name = "show/edit_show.html";
-    form_class: showForm
-    model = show;
-    fields = ['movie', 'start_date', 'end_date','price','showtime'];
-    success_url = reverse_lazy('shows');
+    template_name = "show/edit_show.html"
+    form_class = showForm
+    model = show
+    success_url = reverse_lazy('shows')
 
 
 class ShowDelete(DeleteView):
-    template_name = "show/delete_show.html";
-    model = show;
-    success_url = reverse_lazy('shows');
+    template_name = "show/delete_show.html"
+    model = show
+    success_url = reverse_lazy('shows')
 
 
-################# USERS
-def users(request):
-    users = Account.objects.filter(is_staff=False).values_list('username','email', named=True)
-    return render(request,"users.html",{'users': users})
-
-
-######################################## MOVIE VIEWS
 @user_passes_test(staff_required, login_url='/accounts/adminlogin')
 def movies(request):
     movies = film.objects.filter().order_by('-id').values_list('id','movie_name','movie_genre','date_added','movie_lang','url','movie_year', named=True)
-    return render(request,"movies.html",{'film_list': movies})
+    return render(request,"movies.html", {'film_list': movies})
 
-######################################## MOVIE VIEWS
 @user_passes_test(staff_required, login_url='/accounts/adminlogin')
 def banners(request):
     banner_data = banner.objects.all().select_related().values_list('id','movie__movie_name','url','modified', named=True)
-    return render(request,"banners.html",context = {'banners': banner_data})
+    return render(request,"banners.html", {'banners': banner_data})
 
-############################################## SHOW VIEWS
 
 @user_passes_test(staff_required, login_url='/accounts/adminlogin')
 def shows(request):
     shows = show.objects.all().order_by('-id')
-    return render(request,"shows.html",context={'shows':shows})
+    return render(request,"shows.html", {'shows' : shows})
 
-# @user_passes_test(staff_required, login_url='/accounts/adminlogin')
 def users(request):
-    context = {}
-    users=Account.objects.filter(is_staff=False).all();
-    return render(request,"users.html",context={'users':users})
+    users=Account.objects.filter(is_staff=False).all()
+    return render(request,"users.html", {'users' : users})
