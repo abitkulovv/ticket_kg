@@ -139,7 +139,7 @@ class ShowDelete(DeleteView):
     model = show
     success_url = reverse_lazy('shows')
 
-
+    
 @user_passes_test(staff_required, login_url='/accounts/adminlogin')
 def movies(request):
     movies = film.objects.filter().order_by('-id').values_list('id','movie_name','movie_genre','date_added','movie_lang','url','movie_year', named=True)
